@@ -100,6 +100,7 @@ whenReady(() => {
   });
 
   renderSellerProducts();
+  mountProductMessages(document.getElementById("sellerMessages"));
   document.getElementById("sellerCancel").addEventListener("click", resetForm);
 
   document.getElementById("sellerForm").addEventListener("submit", (e) => {

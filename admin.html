@@ -49,6 +49,7 @@
       <button class="chip admin-tab" data-tab="users">Users</button>
       <button class="chip admin-tab" data-tab="orders">Orders</button>
       <button class="chip admin-tab" data-tab="sellers">Seller requests</button>
+      <button class="chip admin-tab" data-tab="messages">Messages</button>
     </div>
 
     <!-- PRODUCTS -->
@@ -116,6 +117,11 @@
       <div id="sellerRequestList"></div>
     </section>
 
+    <!-- MESSAGES (customer chats from product pages) -->
+    <section class="admin-panel" data-panel="messages">
+      <div id="adminMessages"></div>
+    </section>
+
     <!-- USERS (linked to their orders) -->
     <section class="admin-panel" data-panel="users">
       <div id="adminUserList"></div>
@@ -141,5 +147,6 @@
 <script src="js/components.js"></script>
 <script src="js/admin.js"></script>
 <script src="js/admin-sellers.js"></script>
+<script src="js/product-messages-panel.js"></script>
 </body>
 </html>

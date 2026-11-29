@@ -1163,6 +1163,25 @@ button, input, select, textarea { font-family: inherit; }
 .pdc-form .btn { flex: 0 0 auto; }
 .pdc-form[hidden], .pdc-threads[hidden], .pd-chat[hidden] { display: none; }
 
+/* ---------- staff view of product messages (admin tab + seller page) ---------- */
+.seller-messages { margin-top: 32px; }
+.seller-messages h2 { margin-bottom: 4px; }
+.pmp { display: flex; flex-direction: column; gap: 12px; }
+.pmp-threads { display: flex; flex-direction: column; gap: 8px; }
+.pmp-thread {
+  display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 12px 14px; text-align: left;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); cursor: pointer;
+}
+.pmp-thread:hover { border-color: var(--color-primary); }
+.pmp-thread-top { display: flex; justify-content: space-between; gap: 12px; }
+.pmp-thread-top .muted { font-size: 0.8rem; white-space: nowrap; }
+.pmp-thread .muted { font-size: 0.85rem; }
+.pmp-preview { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.9rem; }
+.pmp-chat { display: flex; flex-direction: column; gap: 10px; }
+.pmp-chat[hidden], .pmp-threads[hidden] { display: none; }
+.pmp-chat-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#pmpStatus:empty { display: none; }
+
 /* ---------- seller applications & seller dashboard ---------- */
 .seller-req { padding: 16px; }
 .seller-req-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }

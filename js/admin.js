@@ -187,6 +187,7 @@ function switchTab(tab) {
   if (tab === "users") renderAdminUsers();
   if (tab === "orders") renderAdminOrders();
   if (tab === "sellers") renderSellerRequests();
+  if (tab === "messages") mountProductMessages(document.getElementById("adminMessages"));
 }
 
 /* ---------- category select ---------- */

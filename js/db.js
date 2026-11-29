@@ -275,6 +275,17 @@ const ProductMessagesDB = {
     if (error) throw error;
     return data.map(toProductMessage);
   },
+  /* Staff (admins, and sellers for their own products): every conversation
+     they are allowed to see, across all products. */
+  async all() {
+    const { data, error } = await sb
+      .from("product_messages")
+      .select("*")
+      .order("created_at", { ascending: true })
+      .limit(5000);
+    if (error) throw error;
+    return data.map(toProductMessage);
+  },
   async send({ productId, customerId, customerName, body }) {
     const user = cache.currentUser;
     if (!user) throw new Error("Sign in first.");
