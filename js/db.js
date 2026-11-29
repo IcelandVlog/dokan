@@ -437,9 +437,10 @@ const OrdersDB = {
       total: order.total,
       status: "Processing",
     };
-    const { data, error } = await sb.from("orders").insert(row).select().single();
+    // No .select() here: guests (not signed in) may insert but not read orders back.
+    const { error } = await sb.from("orders").insert(row);
     if (error) throw error;
-    const saved = toOrder(data);
+    const saved = toOrder({ ...row, created_at: new Date().toISOString() });
     cache.orders.push(saved);
     return saved;
   },

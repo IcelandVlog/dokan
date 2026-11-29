@@ -8,7 +8,17 @@ whenReady(() => {
 
   const params = new URLSearchParams(window.location.search);
   const orderId = params.get("orderId") || localStorage.getItem("dokan_last_order_id");
-  const order = orderId ? OrdersDB.find(orderId) : null;
+  let order = orderId ? OrdersDB.find(orderId) : null;
+  if (!order && orderId) {
+    // Guest orders: the database won't show them to a visitor who isn't signed in,
+    // so use the copy saved at checkout.
+    try {
+      const saved = JSON.parse(localStorage.getItem("dokan_last_order") || "null");
+      if (saved && saved.id === orderId) order = saved;
+    } catch (err) {
+      order = null;
+    }
+  }
 
   const wrap = document.getElementById("successDetail");
   if (!order) {

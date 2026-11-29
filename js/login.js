@@ -28,12 +28,15 @@ whenReady(() => {
     } catch (err) {
       lastProduct = null;
     }
-    const skipTarget = wantsShop ? "apply.html" : lastProduct || "index.html";
+    const wantsCheckout = (params0.get("redirect") || "") === "checkout.html";
+    const skipTarget = wantsShop ? "apply.html" : wantsCheckout ? "checkout.html" : lastProduct || "index.html";
     const skipText = wantsShop
       ? "Skip — apply to open a shop"
-      : lastProduct
-        ? "Skip — back to the product"
-        : "Skip for now";
+      : wantsCheckout
+        ? "Skip — buy without signing in"
+        : lastProduct
+          ? "Skip — back to the product"
+          : "Skip for now";
     skipBox.innerHTML = `<a class="btn btn-outline btn-block btn-lg" href="${escapeHtml(skipTarget)}">${skipText}</a>`;
   }
 
