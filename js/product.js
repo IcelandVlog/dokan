@@ -516,6 +516,14 @@ whenReady(() => {
   setupDescription();
   bindDescriptionToggle();
   if (currentProduct) renderChatShell();
+  // Remember this product page, so "Skip" on the login page can bring the visitor back here.
+  if (currentProduct) {
+    try {
+      sessionStorage.setItem("dokan_last_product", window.location.href);
+    } catch (err) {
+      /* storage blocked: skip will go to the home page */
+    }
+  }
 
   let resizeTimer;
   window.addEventListener("resize", () => {

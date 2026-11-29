@@ -20,9 +20,21 @@ whenReady(() => {
   const wantsShop = (params0.get("redirect") || "").startsWith("seller");
   const skipBox = document.getElementById("skipBox");
   if (skipBox) {
-    skipBox.innerHTML = `<a class="btn btn-outline btn-block btn-lg" href="${wantsShop ? "apply.html" : "index.html"}">
-      ${wantsShop ? "Skip — apply to open a shop" : "Skip for now"}
-    </a>`;
+    // Came from a product's "Buy now"? Skip returns to that product page.
+    // Otherwise skip goes to the home page.
+    let lastProduct = null;
+    try {
+      lastProduct = sessionStorage.getItem("dokan_last_product");
+    } catch (err) {
+      lastProduct = null;
+    }
+    const skipTarget = wantsShop ? "apply.html" : lastProduct || "index.html";
+    const skipText = wantsShop
+      ? "Skip — apply to open a shop"
+      : lastProduct
+        ? "Skip — back to the product"
+        : "Skip for now";
+    skipBox.innerHTML = `<a class="btn btn-outline btn-block btn-lg" href="${escapeHtml(skipTarget)}">${skipText}</a>`;
   }
 
   form.addEventListener("submit", async (e) => {
