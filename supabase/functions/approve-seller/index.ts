@@ -137,8 +137,19 @@ Deno.serve(async (req) => {
           text,
         }),
       });
-      if (res.ok) emailSent = true;
-      else emailError = `Resend said ${res.status}: ${await res.text()}`;
+      if (res.ok) {
+        emailSent = true;
+      } else {
+        const detail = await res.text();
+        emailError = `Resend said ${res.status}: ${detail}`;
+        if (res.status === 403) {
+          emailError +=
+            " — Until you verify a domain in Resend, it only sends to the account owner's address. " +
+            "Verify your domain and set FROM_EMAIL to an address on it.";
+        } else if (res.status === 401) {
+          emailError += " — RESEND_API_KEY is wrong. Check it in the Supabase function secrets.";
+        }
+      }
     } catch (err) {
       emailError = String(err);
     }

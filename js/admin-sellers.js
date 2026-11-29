@@ -148,6 +148,22 @@ async function edgeFunctionErrorMessage(error) {
 async function approveSeller(id) {
   const app = sellerApplications.find((a) => a.id === id);
   if (!app || sellerBusy) return;
+
+  // Approval needs the admin's sign-in to be stored in this browser.
+  // Opening admin.html from disk (file://) blocks that storage, so check first.
+  if (location.protocol === "file:") {
+    await messageDialog(
+      "Open the admin panel from the website or a local server, not by double-clicking the file. " +
+        "Approving a seller needs your admin sign-in, which the browser doesn't keep for files opened from disk."
+    );
+    return;
+  }
+  const { data: sessionData } = await sb.auth.getSession();
+  if (!sessionData.session) {
+    await messageDialog("You are not signed in as admin on this computer. Sign in again, then approve.");
+    return;
+  }
+
   const ok = await confirmDialog(
     `Create a seller account for ${app.shop_name} and email the login details to ${app.email}?`,
     { okText: "Approve" }
