@@ -37,7 +37,26 @@ async function login({ email, password }) {
     };
   }
   await refreshCurrentUser();
-  return { ok: true, user: SessionDB.currentUser() };
+  const user = SessionDB.currentUser();
+  if (user && isBannedUser(user)) {
+    await sb.auth.signOut();
+    cache.currentUser = null;
+    return { ok: false, message: banMessage(user) };
+  }
+  return { ok: true, user };
+}
+
+/* ---------- seller bans ---------- */
+function isBannedUser(user) {
+  if (!user) return false;
+  if (user.banPermanent) return true;
+  return !!user.bannedUntil && new Date(user.bannedUntil) > new Date();
+}
+
+function banMessage(user) {
+  if (user.banPermanent) return "This seller account has been banned permanently.";
+  const until = new Date(user.bannedUntil).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  return `This seller account is banned until ${until}.`;
 }
 
 /* Starts Google sign-in. The browser leaves the site, Google sends the
@@ -85,6 +104,13 @@ function requireAdmin() {
 function requireSeller() {
   const user = SessionDB.currentUser();
   if (!user || user.role !== "seller") {
+    window.location.href = "login.html?redirect=seller.html";
+    return null;
+  }
+  if (isBannedUser(user)) {
+    // A session that was open when the ban started: end it and send them to sign in.
+    sb.auth.signOut();
+    cache.currentUser = null;
     window.location.href = "login.html?redirect=seller.html";
     return null;
   }

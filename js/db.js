@@ -123,7 +123,14 @@ function toOrder(r) {
   };
 }
 function toUser(r) {
-  return { id: r.id, name: r.name, email: r.email, role: r.role };
+  return {
+    id: r.id,
+    name: r.name,
+    email: r.email,
+    role: r.role,
+    bannedUntil: r.banned_until || null,
+    banPermanent: !!r.ban_permanent,
+  };
 }
 
 /* Re-reads the signed-in user's profile into the cache. */
