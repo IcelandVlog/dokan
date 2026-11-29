@@ -201,6 +201,53 @@ function messageDialog(message, { okText = "OK" } = {}) {
   });
 }
 
+/* Centred popup with one button per choice. Resolves with the chosen
+   value, or null if cancelled. */
+function choiceDialog(message, choices) {
+  return new Promise((resolve) => {
+    const overlay = document.createElement("div");
+    overlay.className = "dk-modal-backdrop";
+    overlay.innerHTML = `
+      <div class="dk-modal" role="alertdialog" aria-modal="true" aria-labelledby="dkModalMsg">
+        <p class="dk-modal-msg" id="dkModalMsg"></p>
+        <div class="dk-modal-actions dk-modal-actions-stack">
+          ${choices
+            .map(
+              (c) =>
+                `<button type="button" class="btn ${c.danger ? "btn-danger" : "btn-outline"}" data-value="${escapeHtml(c.value)}">${escapeHtml(c.label)}</button>`
+            )
+            .join("")}
+          <button type="button" class="btn btn-outline" data-cancel>Cancel</button>
+        </div>
+      </div>`;
+    overlay.querySelector("#dkModalMsg").textContent = message;
+
+    let finished = false;
+    const finish = (value) => {
+      if (finished) return;
+      finished = true;
+      overlay.remove();
+      document.removeEventListener("keydown", onKey);
+      resolve(value);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") finish(null);
+    };
+
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) finish(null);
+    });
+    overlay.querySelector("[data-cancel]").addEventListener("click", () => finish(null));
+    overlay.querySelectorAll("[data-value]").forEach((btn) =>
+      btn.addEventListener("click", () => finish(btn.dataset.value))
+    );
+    document.addEventListener("keydown", onKey);
+
+    document.body.appendChild(overlay);
+    overlay.querySelector("[data-value]").focus();
+  });
+}
+
 /* Colours are stored as "Name|#hex" (or just "Name" for older entries). */
 function encodeColour(c) {
   return c.hex ? `${c.name}|${c.hex}` : c.name;

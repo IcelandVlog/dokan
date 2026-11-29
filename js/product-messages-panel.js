@@ -124,7 +124,7 @@ function pmpDraw() {
               <div class="pdc-text">${m.deleted ? "🚫 This message was deleted" : escapeHtml(m.body)}</div>
               <div class="pdc-meta">
                 <span>${escapeHtml(pmpTime(m.createdAt))}</span>
-                ${m.deleted ? "" : `<button type="button" class="pdc-del" data-del="${escapeHtml(m.id)}">Delete</button>`}
+                <button type="button" class="pdc-del" data-del="${escapeHtml(m.id)}">Delete</button>
               </div>
             </div>
           </div>`;
@@ -165,11 +165,11 @@ async function pmpSend(e) {
 }
 
 async function pmpDelete(id) {
-  const ok = await confirmDialog("Delete this message for everyone?", { okText: "Delete", danger: true });
-  if (!ok) return;
+  const m = pmp.messages.find((x) => x.id === id);
+  if (!m) return;
+  // Staff can delete for everyone in the conversations they manage.
   try {
-    await ProductMessagesDB.remove(id);
-    await pmpLoad();
+    if (await deleteProductMessage(m, { canEveryone: true })) await pmpLoad();
   } catch (err) {
     await messageDialog("Couldn't delete the message: " + err.message);
   }

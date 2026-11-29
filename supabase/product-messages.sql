@@ -84,6 +84,29 @@ create policy "product messages: delete" -- soft delete: the sender, or staff, m
     or public.owns_product(product_id)
   );
 
+-- ---------- "Delete for me" ----------
+-- Each user can hide a message from their own view only. The message
+-- stays for everyone else. Run this file again after updating (it is safe to re-run).
+create table if not exists public.product_message_hides (
+  message_id uuid not null references public.product_messages (id) on delete cascade,
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  primary key (message_id, user_id)
+);
+
+alter table public.product_message_hides enable row level security;
+
+drop policy if exists "message hides: own read" on public.product_message_hides;
+create policy "message hides: own read"
+  on public.product_message_hides for select
+  to authenticated
+  using (user_id = auth.uid());
+
+drop policy if exists "message hides: own insert" on public.product_message_hides;
+create policy "message hides: own insert"
+  on public.product_message_hides for insert
+  to authenticated
+  with check (user_id = auth.uid());
+
 -- Real-time updates are optional; the page also polls every few seconds.
 do $$
 begin

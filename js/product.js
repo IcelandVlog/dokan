@@ -422,7 +422,7 @@ function drawChat() {
         const mine = m.senderId === user.id;
         const fromCustomer = m.senderId === m.customerId;
         const who = fromCustomer ? m.customerName || "Customer" : m.senderName || "Seller";
-        const canDelete = !m.deleted && (mine || staff);
+        const canDelete = true; // everyone can delete "for me"; "for everyone" is checked in the popup
         return `
         <div class="pdc-row ${mine ? "is-mine" : ""}">
           <div class="pdc-bubble ${m.deleted ? "is-deleted" : ""}">
@@ -439,6 +439,7 @@ function drawChat() {
     list.querySelectorAll("[data-del]").forEach((btn) =>
       btn.addEventListener("click", () => deleteChatMessage(btn.dataset.del))
     );
+
   }
 
   if (firstDraw || wasAtBottom) list.scrollTop = list.scrollHeight;
@@ -473,11 +474,12 @@ async function sendChatMessage(e) {
 }
 
 async function deleteChatMessage(id) {
-  const ok = await confirmDialog("Delete this message for everyone?", { okText: "Delete", danger: true });
-  if (!ok) return;
+  const m = chatMessages.find((x) => x.id === id);
+  const user = SessionDB.currentUser();
+  if (!m || !user) return;
+  const canEveryone = m.senderId === user.id || canStaffProduct(currentProduct);
   try {
-    await ProductMessagesDB.remove(id);
-    await loadChat();
+    if (await deleteProductMessage(m, { canEveryone })) await loadChat();
   } catch (err) {
     await messageDialog("Couldn't delete the message: " + err.message);
   }

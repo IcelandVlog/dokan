@@ -264,27 +264,38 @@ function toProductMessage(r) {
     deleted: !!r.deleted_at,
   };
 }
+/* Ids of messages this user removed "for me" (they stay for everyone else). */
+async function hiddenMessageIds() {
+  const user = cache.currentUser;
+  if (!user) return new Set();
+  const { data, error } = await sb.from("product_message_hides").select("message_id").eq("user_id", user.id);
+  if (error) throw error;
+  return new Set(data.map((r) => r.message_id));
+}
+
 const ProductMessagesDB = {
   async forProduct(productId) {
-    const { data, error } = await sb
-      .from("product_messages")
-      .select("*")
-      .eq("product_id", productId)
-      .order("created_at", { ascending: true })
-      .limit(1000);
+    const [{ data, error }, hidden] = await Promise.all([
+      sb
+        .from("product_messages")
+        .select("*")
+        .eq("product_id", productId)
+        .order("created_at", { ascending: true })
+        .limit(1000),
+      hiddenMessageIds(),
+    ]);
     if (error) throw error;
-    return data.map(toProductMessage);
+    return data.map(toProductMessage).filter((m) => !hidden.has(m.id));
   },
   /* Staff (admins, and sellers for their own products): every conversation
      they are allowed to see, across all products. */
   async all() {
-    const { data, error } = await sb
-      .from("product_messages")
-      .select("*")
-      .order("created_at", { ascending: true })
-      .limit(5000);
+    const [{ data, error }, hidden] = await Promise.all([
+      sb.from("product_messages").select("*").order("created_at", { ascending: true }).limit(5000),
+      hiddenMessageIds(),
+    ]);
     if (error) throw error;
-    return data.map(toProductMessage);
+    return data.map(toProductMessage).filter((m) => !hidden.has(m.id));
   },
   async send({ productId, customerId, customerName, body }) {
     const user = cache.currentUser;
@@ -299,7 +310,7 @@ const ProductMessagesDB = {
     });
     if (error) throw error;
   },
-  /* Soft delete, like WhatsApp's "delete for everyone". */
+  /* "Delete for everyone": soft delete, everyone sees "This message was deleted". */
   async remove(id) {
     const { error } = await sb
       .from("product_messages")
@@ -307,7 +318,26 @@ const ProductMessagesDB = {
       .eq("id", id);
     if (error) throw error;
   },
+  /* "Delete for me": only this user stops seeing the message. */
+  async hideForMe(id) {
+    const user = cache.currentUser;
+    if (!user) throw new Error("Sign in first.");
+    const { error } = await sb.from("product_message_hides").insert({ message_id: id, user_id: user.id });
+    if (error) throw error;
+  },
 };
+
+/* Asks "for me" or "for everyone", then does it. Resolves true if changed.
+   canEveryone: the sender, or staff for this product. */
+async function deleteProductMessage(m, { canEveryone }) {
+  const choices = [{ label: "Delete for me", value: "me" }];
+  if (canEveryone && !m.deleted) choices.push({ label: "Delete for everyone", value: "everyone", danger: true });
+  const pick = await choiceDialog("Delete this message?", choices);
+  if (!pick) return false;
+  if (pick === "me") await ProductMessagesDB.hideForMe(m.id);
+  else await ProductMessagesDB.remove(m.id);
+  return true;
+}
 
 /* ---------- session (the signed-in profile) ---------- */
 const SessionDB = {

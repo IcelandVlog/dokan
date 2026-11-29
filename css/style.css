@@ -1111,6 +1111,8 @@ button, input, select, textarea { font-family: inherit; }
 }
 .dk-modal-msg { margin: 0 0 20px; font-size: 1rem; line-height: 1.5; }
 .dk-modal-msg-pre { white-space: pre-line; text-align: center; }
+.dk-modal-actions-stack { flex-wrap: wrap; justify-content: stretch; }
+.dk-modal-actions-stack .btn { flex: 1 1 100%; }
 .dk-modal-actions:has(> .btn:only-child) { justify-content: center; }
 .dk-modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
 .btn-danger { background: #C0533E; color: #fff; border: 1px solid #C0533E; }
