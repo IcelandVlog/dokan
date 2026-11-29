@@ -167,6 +167,40 @@ function confirmDialog(message, { okText = "OK", cancelText = "Cancel", danger =
   });
 }
 
+/* Centred message popup with a single OK button (replaces alert()). */
+function messageDialog(message, { okText = "OK" } = {}) {
+  return new Promise((resolve) => {
+    const overlay = document.createElement("div");
+    overlay.className = "dk-modal-backdrop";
+    overlay.innerHTML = `
+      <div class="dk-modal" role="alertdialog" aria-modal="true" aria-labelledby="dkModalMsg">
+        <p class="dk-modal-msg dk-modal-msg-pre" id="dkModalMsg"></p>
+        <div class="dk-modal-actions">
+          <button type="button" class="btn btn-primary" data-ok>${escapeHtml(okText)}</button>
+        </div>
+      </div>`;
+    overlay.querySelector("#dkModalMsg").textContent = message;
+
+    const finish = () => {
+      overlay.remove();
+      document.removeEventListener("keydown", onKey);
+      resolve();
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape" || e.key === "Enter") finish();
+    };
+
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) finish();
+    });
+    overlay.querySelector("[data-ok]").addEventListener("click", finish);
+    document.addEventListener("keydown", onKey);
+
+    document.body.appendChild(overlay);
+    overlay.querySelector("[data-ok]").focus();
+  });
+}
+
 /* Colours are stored as "Name|#hex" (or just "Name" for older entries). */
 function encodeColour(c) {
   return c.hex ? `${c.name}|${c.hex}` : c.name;

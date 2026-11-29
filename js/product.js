@@ -274,6 +274,215 @@ function renderProduct() {
   });
 }
 
+/* ---------- product chat (WhatsApp-style) ----------
+   Signed-in customers message the seller about this product. The seller
+   who owns it and admins see every conversation and can reply. */
+let chatMessages = [];
+let chatThreadId = null; // staff only: the customer whose conversation is open
+let chatLoading = false;
+let chatDrawnKey = "";
+
+function canStaffProduct(product) {
+  const user = SessionDB.currentUser();
+  if (!user || !product) return false;
+  return user.role === "admin" || (user.role === "seller" && product.sellerId === user.id);
+}
+
+function chatTimeText(iso) {
+  return new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+}
+
+/* One entry per customer, newest conversation first. */
+function chatThreads() {
+  const map = new Map();
+  for (const m of chatMessages) {
+    const t = map.get(m.customerId) || { customerId: m.customerId, name: "Customer", last: null };
+    t.name = m.customerName || t.name;
+    t.last = m; // messages arrive oldest first
+    map.set(m.customerId, t);
+  }
+  return [...map.values()].sort((a, b) => new Date(b.last.createdAt) - new Date(a.last.createdAt));
+}
+
+function renderChatShell() {
+  const section = document.getElementById("pdChat");
+  const user = SessionDB.currentUser();
+  section.hidden = false;
+
+  if (!user) {
+    const back = encodeURIComponent("product.html?id=" + currentProduct.id);
+    section.innerHTML = `
+      <div class="pdc-card">
+        <h2>Messages</h2>
+        <p class="muted">Sign in to message the seller about this product.</p>
+        <a class="btn btn-primary" href="login.html?redirect=${back}">Sign in to message</a>
+      </div>`;
+    return;
+  }
+
+  section.innerHTML = `
+    <div class="pdc-card">
+      <div class="pdc-head">
+        <h2>${canStaffProduct(currentProduct) ? "Customer messages" : "Message the seller"}</h2>
+        <span class="muted" id="pdcStatus"></span>
+      </div>
+      <div class="pdc-threads" id="pdcThreads" hidden></div>
+      <div class="pdc-list" id="pdcList" aria-live="polite"><p class="muted">Loading messages…</p></div>
+      <form class="pdc-form" id="pdcForm" autocomplete="off">
+        <input type="text" id="pdcInput" maxlength="1000" placeholder="Type a message…" aria-label="Message" />
+        <button class="btn btn-primary" type="submit" id="pdcSend">Send</button>
+      </form>
+    </div>`;
+
+  document.getElementById("pdcForm").addEventListener("submit", sendChatMessage);
+  loadChat();
+  // Poll so new messages appear without a refresh.
+  setInterval(() => {
+    if (!document.hidden) loadChat();
+  }, 4000);
+}
+
+async function loadChat() {
+  if (chatLoading) return;
+  chatLoading = true;
+  try {
+    chatMessages = await ProductMessagesDB.forProduct(currentProduct.id);
+    setChatStatus("");
+  } catch (err) {
+    setChatStatus("Couldn't load messages: " + err.message, true);
+  } finally {
+    chatLoading = false;
+  }
+  drawChat();
+}
+
+function setChatStatus(text, isError = false) {
+  const el = document.getElementById("pdcStatus");
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = isError ? "#C0533E" : "";
+}
+
+function drawChat() {
+  const list = document.getElementById("pdcList");
+  const threadsBox = document.getElementById("pdcThreads");
+  const form = document.getElementById("pdcForm");
+  const input = document.getElementById("pdcInput");
+  const user = SessionDB.currentUser();
+  if (!list || !user) return;
+  const staff = canStaffProduct(currentProduct);
+
+  // Which conversation is on screen: the customer's own, or the one staff picked.
+  let convoId = user.id;
+  if (staff) {
+    const threads = chatThreads();
+    threadsBox.hidden = false;
+    threadsBox.innerHTML = threads.length
+      ? threads
+          .map(
+            (t) => `
+          <button type="button" class="pdc-thread ${t.customerId === chatThreadId ? "is-active" : ""}" data-thread="${escapeHtml(t.customerId)}">
+            <strong>${escapeHtml(t.name)}</strong>
+            <span class="muted">${escapeHtml(t.last.deleted ? "Deleted message" : t.last.body.slice(0, 60))}</span>
+          </button>`
+          )
+          .join("")
+      : `<p class="muted">No customer has messaged about this product yet.</p>`;
+    threadsBox.querySelectorAll("[data-thread]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        chatThreadId = btn.dataset.thread;
+        chatDrawnKey = "";
+        drawChat();
+      })
+    );
+    if (!chatThreadId) {
+      list.innerHTML = threads.length ? `<p class="muted">Pick a conversation above to read and reply.</p>` : "";
+      form.hidden = true;
+      return;
+    }
+    convoId = chatThreadId;
+  } else {
+    threadsBox.hidden = true;
+  }
+  form.hidden = false;
+  input.placeholder = staff ? "Reply to customer…" : "Type a message…";
+
+  const items = chatMessages.filter((m) => m.customerId === convoId);
+  const key = convoId + "|" + items.map((m) => m.id + (m.deleted ? "x" : "")).join(",");
+  if (key === chatDrawnKey) return; // nothing new: leave the list alone
+  const wasAtBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+  const firstDraw = !chatDrawnKey;
+  chatDrawnKey = key;
+
+  if (!items.length) {
+    list.innerHTML = `<p class="muted pdc-empty">No messages yet. Say hello!</p>`;
+  } else {
+    list.innerHTML = items
+      .map((m) => {
+        const mine = m.senderId === user.id;
+        const fromCustomer = m.senderId === m.customerId;
+        const who = fromCustomer ? m.customerName || "Customer" : m.senderName || "Seller";
+        const canDelete = !m.deleted && (mine || staff);
+        return `
+        <div class="pdc-row ${mine ? "is-mine" : ""}">
+          <div class="pdc-bubble ${m.deleted ? "is-deleted" : ""}">
+            ${mine ? "" : `<div class="pdc-who">${escapeHtml(who)}</div>`}
+            <div class="pdc-text">${m.deleted ? "🚫 This message was deleted" : escapeHtml(m.body)}</div>
+            <div class="pdc-meta">
+              <span>${escapeHtml(chatTimeText(m.createdAt))}</span>
+              ${canDelete ? `<button type="button" class="pdc-del" data-del="${escapeHtml(m.id)}">Delete</button>` : ""}
+            </div>
+          </div>
+        </div>`;
+      })
+      .join("");
+    list.querySelectorAll("[data-del]").forEach((btn) =>
+      btn.addEventListener("click", () => deleteChatMessage(btn.dataset.del))
+    );
+  }
+
+  if (firstDraw || wasAtBottom) list.scrollTop = list.scrollHeight;
+}
+
+async function sendChatMessage(e) {
+  e.preventDefault();
+  const input = document.getElementById("pdcInput");
+  const body = input.value.trim();
+  const user = SessionDB.currentUser();
+  if (!body || !user) return;
+
+  const staff = canStaffProduct(currentProduct);
+  const customerId = staff ? chatThreadId : user.id;
+  if (!customerId) return;
+  const customerName = staff
+    ? chatThreads().find((t) => t.customerId === customerId)?.name || "Customer"
+    : user.name || "Customer";
+
+  const btn = document.getElementById("pdcSend");
+  btn.disabled = true;
+  try {
+    await ProductMessagesDB.send({ productId: currentProduct.id, customerId, customerName, body });
+    input.value = "";
+    await loadChat();
+  } catch (err) {
+    await messageDialog("Couldn't send your message: " + err.message);
+  } finally {
+    btn.disabled = false;
+    input.focus();
+  }
+}
+
+async function deleteChatMessage(id) {
+  const ok = await confirmDialog("Delete this message for everyone?", { okText: "Delete", danger: true });
+  if (!ok) return;
+  try {
+    await ProductMessagesDB.remove(id);
+    await loadChat();
+  } catch (err) {
+    await messageDialog("Couldn't delete the message: " + err.message);
+  }
+}
+
 /* Shows the description clamped to 3 lines. The "More" button appears
    only when the text is actually longer than 3 lines at this width. */
 function setupDescription() {
@@ -304,6 +513,7 @@ whenReady(() => {
   renderProduct();
   setupDescription();
   bindDescriptionToggle();
+  if (currentProduct) renderChatShell();
 
   let resizeTimer;
   window.addEventListener("resize", () => {

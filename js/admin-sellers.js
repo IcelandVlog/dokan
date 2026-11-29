@@ -89,13 +89,13 @@ async function approveSeller(id) {
   try {
     const { data, error } = await sb.functions.invoke("approve-seller", { body: { applicationId: id } });
     if (error) {
-      alert("Could not approve: " + (await edgeFunctionErrorMessage(error)));
+      await messageDialog("Could not approve: " + (await edgeFunctionErrorMessage(error)));
       return;
     }
     if (data.emailSent) {
-      alert(`Approved. The login details were emailed to ${app.email}.\nUsername: ${data.email}`);
+      await messageDialog(`Approved. The login details were emailed to ${app.email}.\nUsername: ${data.email}`);
     } else {
-      alert(
+      await messageDialog(
         `Approved, but the email could not be sent (${data.emailError}).\n` +
           `Pass these on yourself:\nUsername: ${data.email}\nPassword: ${data.password}`
       );

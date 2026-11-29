@@ -247,6 +247,57 @@ const UsersDB = {
   },
 };
 
+/* ---------- product messages (chat on each product page) ----------
+   Not cached: messages are read straight from Supabase. Row-level
+   security returns only what this user may see — a customer gets
+   their own conversation, the product's seller and admins get all. */
+function toProductMessage(r) {
+  return {
+    id: r.id,
+    productId: r.product_id,
+    customerId: r.customer_id,
+    customerName: r.customer_name || "",
+    senderId: r.sender_id,
+    senderName: r.sender_name || "",
+    body: r.body || "",
+    createdAt: r.created_at,
+    deleted: !!r.deleted_at,
+  };
+}
+const ProductMessagesDB = {
+  async forProduct(productId) {
+    const { data, error } = await sb
+      .from("product_messages")
+      .select("*")
+      .eq("product_id", productId)
+      .order("created_at", { ascending: true })
+      .limit(1000);
+    if (error) throw error;
+    return data.map(toProductMessage);
+  },
+  async send({ productId, customerId, customerName, body }) {
+    const user = cache.currentUser;
+    if (!user) throw new Error("Sign in first.");
+    const { error } = await sb.from("product_messages").insert({
+      product_id: productId,
+      customer_id: customerId,
+      customer_name: customerName,
+      sender_id: user.id,
+      sender_name: user.name || "",
+      body,
+    });
+    if (error) throw error;
+  },
+  /* Soft delete, like WhatsApp's "delete for everyone". */
+  async remove(id) {
+    const { error } = await sb
+      .from("product_messages")
+      .update({ deleted_at: new Date().toISOString(), body: "" })
+      .eq("id", id);
+    if (error) throw error;
+  },
+};
+
 /* ---------- session (the signed-in profile) ---------- */
 const SessionDB = {
   currentUser() {

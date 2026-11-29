@@ -144,3 +144,8 @@ supabase functions deploy approve-seller
 - Passwords are sent by email in plain text, and the login ID uses `@dokan.com`, which
   is only a login name. Nothing is delivered there. Consider asking sellers to change
   their password after the first sign-in before going live.
+
+## Product chat (optional, run once)
+
+Customers can message the seller about a product from its details page. In
+Supabase SQL Editor, run `supabase/product-messages.sql` after the main schema.
