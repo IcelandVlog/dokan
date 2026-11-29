@@ -1199,3 +1199,13 @@ button, input, select, textarea { font-family: inherit; }
 
 /* Wider form card for the seller application page. */
 .auth-wrap.auth-wide { max-width: 760px; }
+
+/* ---------- show / hide password button ---------- */
+.pw-wrap { position: relative; display: block; width: 100%; }
+.pw-wrap > input { padding-right: 64px !important; }
+.pw-toggle {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  border: none; background: none; cursor: pointer; padding: 6px 8px;
+  font: inherit; font-size: 0.85rem; font-weight: 600; color: var(--text-muted);
+}
+.pw-toggle:hover, .pw-toggle:focus-visible { color: var(--text); }

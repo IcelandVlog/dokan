@@ -369,3 +369,38 @@ function renderPaginationControls(containerId, totalPages, currentPage, onChange
     });
   });
 }
+
+/* ---------- show / hide password ----------
+   Adds an eye-style "Show" / "Hide" button to every password field on
+   the page. The input keeps its id, so the page code reads it as before. */
+function enhancePasswordFields() {
+  document.querySelectorAll('input[type="password"]').forEach((input) => {
+    if (input.parentElement && input.parentElement.classList.contains("pw-wrap")) return;
+
+    const wrap = document.createElement("span");
+    wrap.className = "pw-wrap";
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "pw-toggle";
+    btn.setAttribute("aria-label", "Show password");
+    btn.setAttribute("aria-pressed", "false");
+    btn.textContent = "Show";
+    btn.addEventListener("click", () => {
+      const showing = input.type === "text";
+      input.type = showing ? "password" : "text";
+      btn.textContent = showing ? "Show" : "Hide";
+      btn.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+      btn.setAttribute("aria-pressed", String(!showing));
+    });
+    wrap.appendChild(btn);
+  });
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", enhancePasswordFields);
+} else {
+  enhancePasswordFields();
+}
